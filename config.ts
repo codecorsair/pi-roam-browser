@@ -33,8 +33,7 @@ export interface Config {
 	readonly secrets?: Readonly<Record<string, SecretSource>>;
 }
 
-/** Any Chromium-based browser will do; the first found is used. */
-const CANDIDATES: Readonly<Record<Engine, readonly string[]>> = {
+const UNIX: Readonly<Record<Engine, readonly string[]>> = {
 	blood: ["~/.local/bin/blood-browser", "blood-browser"],
 	chromium: [
 		"~/.local/bin/chromium",
@@ -45,9 +44,28 @@ const CANDIDATES: Readonly<Record<Engine, readonly string[]>> = {
 		"vivaldi-stable",
 		"vivaldi",
 		"brave-browser",
+		"brave",
 		"microsoft-edge",
 	],
 };
+
+/** Where Windows installers put browsers, under each folder they install into. */
+const WINDOWS_APPS = [
+	"Microsoft\\Edge\\Application\\msedge.exe",
+	"Google\\Chrome\\Application\\chrome.exe",
+	"BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+	"Vivaldi\\Application\\vivaldi.exe",
+	"Chromium\\Application\\chrome.exe",
+];
+
+/** The names and places searched for a browser on this system. */
+function candidates(engine: Engine, platform: string = process.platform): readonly string[] {
+	if (platform !== "win32") return UNIX[engine];
+	// Blood publishes no Windows build that can be driven.
+	if (engine === "blood") return [];
+	const roots = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA];
+	return roots.flatMap((root) => (root === undefined ? [] : WINDOWS_APPS.map((app) => `${root}\\${app}`)));
+}
 
 function dataRoot(): string {
 	return join(homedir(), ".local", "share", "pi-browser");
@@ -59,7 +77,7 @@ export function managedBlood(): string {
 }
 
 export function expand(path: string): string {
-	return path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
+	return /^~[\\/]/.test(path) ? join(homedir(), path.slice(2)) : path;
 }
 
 export function configPath(): string {
@@ -69,7 +87,11 @@ export function configPath(): string {
 function readPrivate(path: string): string {
 	const stats = statSync(path);
 	if (!stats.isFile() || stats.size > 64_000) throw new Error(`${path} is not a small regular file`);
-	if (stats.mode & 0o077) throw new Error(`${path} must be readable by its owner only (chmod 600)`);
+	// Windows has no such mode bits (every file reads as 0o666): its permissions are the folder's, which under the
+	// user's profile admit that user and administrators.
+	if (process.platform !== "win32" && stats.mode & 0o077) {
+		throw new Error(`${path} must be readable by its owner only (chmod 600)`);
+	}
 	return readFileSync(path, "utf8");
 }
 
@@ -102,7 +124,10 @@ function runnable(path: string): string | undefined {
 /** The runnable file a name or path stands for. A snap's launcher resolves to snap itself, which hides our profiles. */
 export function resolve(name: string): string | undefined {
 	const full = expand(name);
-	const paths = full.includes("/") ? [full] : (process.env.PATH ?? "").split(delimiter).map((dir) => join(dir, full));
+	const names = process.platform === "win32" && !/\.exe$/i.test(full) ? [full, `${full}.exe`] : [full];
+	const paths = /[\\/]/.test(full)
+		? names
+		: (process.env.PATH ?? "").split(delimiter).flatMap((dir) => names.map((each) => join(dir, each)));
 	for (const path of paths) {
 		const real = runnable(path);
 		if (real !== undefined && !real.endsWith("/snap")) return real;
@@ -114,7 +139,7 @@ export function resolve(name: string): string | undefined {
 export function executable(engine: Engine, config: Config): string {
 	const configured = config[engine];
 	const own = engine === "blood" ? [managedBlood()] : [];
-	const names = configured === undefined ? [...CANDIDATES[engine], ...own] : [configured];
+	const names = configured === undefined ? [...candidates(engine), ...own] : [configured];
 	for (const name of names) {
 		const path = resolve(name);
 		if (path !== undefined) return path;
@@ -127,14 +152,22 @@ export function executable(engine: Engine, config: Config): string {
 	);
 }
 
+/** What people call the browser at `path`. */
+export function label(path: string): string {
+	const lower = path.toLowerCase();
+	const file = lower.slice(Math.max(lower.lastIndexOf("/"), lower.lastIndexOf("\\")) + 1).replace(/\.exe$/, "");
+	if (lower.includes("chromium")) return "Chromium";
+	if (file === "msedge" || file === "microsoft-edge") return "Microsoft Edge";
+	if (file === "chrome" || file.startsWith("google-chrome")) return "Google Chrome";
+	if (file.startsWith("brave")) return "Brave";
+	if (file.startsWith("vivaldi")) return "Vivaldi";
+	return file;
+}
+
 /** Every Chromium-based browser found on this machine, once each. */
 export function chromiums(): { readonly name: string; readonly path: string }[] {
-	const seen = new Map<string, string>();
-	for (const name of CANDIDATES.chromium) {
-		const path = resolve(name);
-		if (path !== undefined && !seen.has(path)) seen.set(path, name.slice(name.lastIndexOf("/") + 1));
-	}
-	return [...seen].map(([path, name]) => ({ name, path }));
+	const paths = candidates("chromium").flatMap((name) => resolve(name) ?? []);
+	return [...new Set(paths)].map((path) => ({ name: label(path), path }));
 }
 
 /** Sets or, given undefined, removes settings in the config file, keeping the rest of it, credentials included. */

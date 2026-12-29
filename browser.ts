@@ -226,12 +226,14 @@ export class Browser {
 
 	async close(): Promise<void> {
 		await this.pipe.close();
-		if (this.temporary !== undefined) rmSync(this.temporary, { recursive: true, force: true });
+		if (this.temporary !== undefined)
+			rmSync(this.temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 	}
 
 	kill(): void {
 		this.pipe.kill();
-		if (this.temporary !== undefined) rmSync(this.temporary, { recursive: true, force: true });
+		if (this.temporary !== undefined)
+			rmSync(this.temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 	}
 }
 

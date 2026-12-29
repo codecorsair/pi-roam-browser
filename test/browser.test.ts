@@ -1,7 +1,7 @@
 // The browser itself, against whichever of Blood and Chromium this machine has. Skips what is not installed.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createConnection } from "node:net";
@@ -10,10 +10,21 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { AgentBrowser } from "../agent-browser.ts";
-import { type Engine, executable, loadConfig, managedBlood, novnc, save, secret } from "../config.ts";
+import {
+	chromiums,
+	type Engine,
+	executable,
+	label,
+	loadConfig,
+	managedBlood,
+	novnc,
+	resolve,
+	save,
+	secret,
+} from "../config.ts";
 import { asset, installBlood } from "../install.ts";
 import { SignIn } from "../signin.ts";
-import { missingForSignIn } from "../signin-programs.ts";
+import { missingForSignIn, signInSupported } from "../signin-programs.ts";
 
 const PASSWORD = "s3cret-fixture-password";
 const FORM = `<form method="post"><label>User <input name="u"></label><label>Password <input name="p" type="password"></label>
@@ -146,14 +157,14 @@ for (const engine of ["blood", "chromium"] as const) {
 test("Chromium stands in for a Blood that will not start, unless Blood was named", async (t) => {
 	if (!installed("chromium")) return t.skip("no Chromium");
 	const saved = process.env.PI_BROWSER_CONFIG;
-	writeFileSync(join(work, "broken.json"), JSON.stringify({ default: "blood", blood: "/usr/bin/false" }), {
+	writeFileSync(join(work, "broken.json"), JSON.stringify({ default: "blood", blood: process.execPath }), {
 		mode: 0o600,
 	});
 	process.env.PI_BROWSER_CONFIG = join(work, "broken.json");
 	const browser = new AgentBrowser();
 	try {
 		const page = await browser.open(origin, undefined, "fallback");
-		assert.match(page, /^\(Opened with Chromium, not Blood: \/usr\/bin\/false did not start/);
+		assert.match(page, /^\(Opened with Chromium, not Blood: .*node(\.exe)? did not start/);
 		await assert.rejects(browser.open(origin, "blood"), /did not start/);
 	} finally {
 		process.env.PI_BROWSER_CONFIG = saved;
@@ -196,6 +207,16 @@ test("remote sign-in says what it lacks, with where to read about it", () => {
 	}
 });
 
+test("browsers are named for people, from either kind of path", () => {
+	assert.equal(label("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"), "Microsoft Edge");
+	assert.equal(label("C:\\Users\\a\\AppData\\Local\\Chromium\\Application\\chrome.exe"), "Chromium");
+	assert.equal(label("/opt/google/chrome/google-chrome"), "Google Chrome");
+	assert.equal(label("/home/a/.local/opt/ungoogled-chromium/chrome"), "Chromium");
+	assert.ok(chromiums().every((browser) => browser.path !== "" && browser.name !== ""));
+	// A path with the system's own separators is a path, not a name to search for.
+	assert.equal(resolve(process.execPath), realpathSync(process.execPath));
+});
+
 test("saving a setting keeps the credentials and the file private", () => {
 	const saved = process.env.PI_BROWSER_CONFIG;
 	const path = join(work, "saved.json");
@@ -204,24 +225,33 @@ test("saving a setting keeps the credentials and the file private", () => {
 	try {
 		save({ default: "chromium", chromium: undefined });
 		assert.deepEqual(loadConfig(), { default: "chromium", secrets: { A: { env: "A" } } });
-		assert.equal(statSync(path).mode & 0o777, 0o600);
+		if (process.platform !== "win32") assert.equal(statSync(path).mode & 0o777, 0o600);
 	} finally {
 		process.env.PI_BROWSER_CONFIG = saved;
 	}
 });
 
-test("installs Blood only when the download matches its checksum", async () => {
+test("installs Blood only when the download matches its checksum and runs", async (t) => {
+	// The stand-ins are shell scripts, and there is no Blood for Windows.
+	if (process.platform === "win32") return t.skip("no Blood on Windows");
 	const home = process.env.HOME;
 	process.env.HOME = join(work, "home");
-	try {
-		const packed = gzipSync("#!/bin/sh\n");
-		const serve = async () => new Response(packed);
+	const release = (script: string) => {
+		const packed = gzipSync(script);
 		const sha256 = createHash("sha256").update(packed).digest("hex");
-		await assert.rejects(installBlood({ name: "x.gz", sha256: "0".repeat(64) }, serve), /checksum/);
+		return { file: { name: "x.gz", sha256 }, serve: async () => new Response(packed) };
+	};
+	try {
+		const good = release("#!/bin/sh\necho pi-check\n");
+		await assert.rejects(installBlood({ name: "x.gz", sha256: "0".repeat(64) }, good.serve), /checksum/);
+		const broken = release("#!/bin/sh\necho 'GLIBC_2.99 not found' >&2\nexit 1\n");
+		await assert.rejects(installBlood(broken.file, broken.serve), /does not run on this machine.*GLIBC_2\.99/);
 		assert.equal(existsSync(managedBlood()), false);
-		assert.equal(await installBlood({ name: "x.gz", sha256 }, serve), managedBlood());
-		assert.equal(readFileSync(managedBlood(), "utf8"), "#!/bin/sh\n");
+		assert.equal(await installBlood(good.file, good.serve), managedBlood());
+		assert.ok(existsSync(managedBlood()));
 		assert.equal(asset("win32-x64"), undefined);
+		assert.equal(signInSupported("darwin"), false);
+		assert.equal(signInSupported("linux"), true);
 	} finally {
 		process.env.HOME = home;
 	}
@@ -231,7 +261,9 @@ test("credential files must be private, and errors never quote them", () => {
 	const open = join(work, "open");
 	writeFileSync(open, "leaked-value");
 	chmodSync(open, 0o644);
-	assert.throws(() => secret("A", { secrets: { A: { origin: "https://example.com", file: open } } }), /owner only/);
+	const read = () => secret("A", { secrets: { A: { origin: "https://example.com", file: open } } });
+	if (process.platform === "win32") assert.equal(read().value, "leaked-value");
+	else assert.throws(read, /owner only/);
 	assert.throws(() => secret("B", { secrets: { B: { origin: "http://example.com", env: "HOME" } } }), /plain HTTP/);
 	const bad = join(work, "bad.json");
 	writeFileSync(bad, "leaked-value", { mode: 0o600 });
@@ -256,7 +288,7 @@ const listening = (port: number) =>
 	});
 
 test("remote sign-in serves the screen and leaves nothing listening", { timeout: 60_000 }, async (t) => {
-	if (!installed("chromium")) return t.skip("no Chromium");
+	if (!installed("chromium") || !signInSupported()) return t.skip("needs Chromium on Linux");
 	const signIn = new SignIn();
 	const started = await signIn.start({ url: origin, profile: "signin-test", minutes: 1, port: 6390 });
 	try {

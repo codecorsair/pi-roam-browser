@@ -38,6 +38,10 @@
 	"exports": {
 		"./contract": "./contract.ts"
 	},
+	"os": [
+		"linux",
+		"win32"
+	],
 	"engines": {
 		"node": ">=26.15.1"
 	},

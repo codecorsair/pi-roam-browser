@@ -26,7 +26,8 @@ const READ = ["machine"] as const;
 type Problem = "signInAgain" | "bad_name" | "bad_origin" | "bad_value" | "saveFailed";
 
 /** A path as a row shows it: short enough to leave its button room. */
-const short = (path: string) => path.replace(/^\/home\/[^/]+/, "~").replace(/\/\.local\/opt\//, "/…/");
+const short = (path: string) =>
+	path.replace(/^(\/home\/[^/]+|[A-Z]:\\Users\\[^\\]+)/i, "~").replace(/\/\.local\/opt\//, "/…/");
 
 export function BrowsersSettings() {
 	const me = useMe();
@@ -83,7 +84,7 @@ function Owned() {
 				<InputRow
 					data={{ "data-browser-path": "" }}
 					label={t("pathLabel")}
-					placeholder="/usr/bin/google-chrome"
+					placeholder={machine.example}
 					value={path}
 					onChange={setPath}
 					onSubmit={() => path.trim() && select("chromium", path.trim())}
@@ -125,28 +126,7 @@ function Owned() {
 				</RowList>
 			) : null}
 			<ErrorLine text={action.error} />
-			<RowHeading>{t("signInHeading")}</RowHeading>
-			<div data-signin={machine.missing.length === 0 ? "ready" : "missing"}>
-				<RowNote>{t(machine.missing.length === 0 ? "signInReady" : "signInMissing")}</RowNote>
-			</div>
-			{machine.missing.length > 0 ? (
-				<RowList>
-					{machine.missing.map((program) => (
-						<ValueRow
-							key={program.name}
-							data={{ "data-signin-missing": program.name }}
-							Icon={KeyIcon}
-							label={program.name}
-							description={t("notInstalled")}
-							control={
-								<a href={program.details} target="_blank" rel="noreferrer">
-									{t("howToInstall")}
-								</a>
-							}
-						/>
-					))}
-				</RowList>
-			) : null}
+			<SignInState supported={machine.signInSupported} missing={machine.missing} />
 			<Credentials
 				saved={machine.credentials}
 				pending={action.pending}
@@ -271,5 +251,45 @@ function Credentials({
 				</Stack>
 			</Form>
 		</Stack>
+	);
+}
+
+/** Whether a person can sign in from another device here, and what is in the way. Nothing where it never can. */
+function SignInState({
+	supported,
+	missing,
+}: {
+	readonly supported: boolean;
+	readonly missing: readonly { readonly name: string; readonly details: string }[];
+}) {
+	const { t } = useMessages(messages);
+	if (!supported) return null;
+	const state = missing.length === 0 ? "ready" : "missing";
+	const note = { ready: "signInReady", missing: "signInMissing" } as const;
+	return (
+		<>
+			<RowHeading>{t("signInHeading")}</RowHeading>
+			<div data-signin={state}>
+				<RowNote>{t(note[state])}</RowNote>
+			</div>
+			{state === "missing" ? (
+				<RowList>
+					{missing.map((program) => (
+						<ValueRow
+							key={program.name}
+							data={{ "data-signin-missing": program.name }}
+							Icon={KeyIcon}
+							label={program.name}
+							description={t("notInstalled")}
+							control={
+								<a href={program.details} target="_blank" rel="noreferrer">
+									{t("howToInstall")}
+								</a>
+							}
+						/>
+					))}
+				</RowList>
+			) : null}
+		</>
 	);
 }

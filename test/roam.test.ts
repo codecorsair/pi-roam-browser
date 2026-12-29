@@ -44,12 +44,16 @@ const scratch = mkdtempSync(join(tmpdir(), "browser-roam-"));
 process.env.PI_BROWSER_CONFIG = join(scratch, "browser.json");
 process.env.PI_BROWSER_PROFILES = join(scratch, "profiles");
 after(() => rmSync(scratch, { recursive: true, force: true }));
-let missing = false;
-try {
-	executable("blood", {});
-} catch {
-	missing = true;
-}
+const installed = (engine: "blood" | "chromium") => {
+	try {
+		executable(engine, {});
+		return true;
+	} catch {
+		return false;
+	}
+};
+/** The tools are tried with whichever browser is here. */
+const missing = !installed("blood") && !installed("chromium");
 
 async function browse() {
 	const site = createServer((_request, response) => {
@@ -67,7 +71,7 @@ async function browse() {
 		const pi = await server.host.root(async (call) => (await call.get(Things, {})).pi({}, call), ctx);
 		const code = `const page = await tools.jbcode__browser__tools__open({ url: ${JSON.stringify(url)} });
 await tools.jbcode__browser__tools__close({});
-return page.page;`;
+return page.page + " signin offered: " + ("jbcode__browser__tools__signin" in tools);`;
 		const provider = await testModelProvider(
 			server,
 			{ workspace: pi, by, script: [callAnswer("codemode", { code }), "Done."] },
@@ -121,7 +125,9 @@ return page.page;`;
 }
 
 test("an agent opens a page with the plugin's tools", { skip: missing, timeout: 180_000 }, async () => {
-	assert.match(await browse(), /Hello from the fixture/);
+	const seen = await browse();
+	assert.match(seen, /Hello from the fixture/);
+	assert.match(seen, new RegExp(`signin offered: ${process.platform === "linux"}`));
 });
 
 test("the machine's browsers are changed by an owner, under the Browser tools", { timeout: 180_000 }, async (t) => {
@@ -192,7 +198,7 @@ async function capture(page: Awaited<ReturnType<typeof openPage>>, server: TestS
 }
 
 test("a credential saved in Settings is filled by an agent and never shown", { timeout: 180_000 }, async (t) => {
-	if (missing) return t.skip("no Blood");
+	if (missing) return t.skip("no browser");
 	let received = "";
 	const site = createServer((request, response) => {
 		if (request.method === "POST") {

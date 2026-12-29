@@ -30,6 +30,8 @@ const Machine = obj({
 	automatic: bool(),
 	suggestBlood: bool(),
 	release: str(),
+	example: str(),
+	signInSupported: bool(),
 	missing: arr(obj({ name: str(), details: str() })),
 	problem: str(),
 	/** Those kept in the vault; never a value. */

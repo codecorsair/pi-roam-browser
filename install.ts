@@ -1,8 +1,10 @@
 // Downloads the pinned Blood Browser release, when a person presses Install in Settings. The checksums are part of the plugin, so what
 // is run is what was reviewed, whatever the release page serves later.
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import { managedBlood } from "./config.ts";
 
@@ -35,6 +37,18 @@ export function asset(platform = `${process.platform}-${process.arch}`): Asset |
 	return ASSETS[platform];
 }
 
+/** Renders a snippet offline, so a build this system cannot run (old glibc, older CPU) is not installed. */
+async function runs(path: string): Promise<void> {
+	const failed = "The downloaded Blood Browser does not run on this machine; nothing was installed";
+	const { stdout } = await promisify(execFile)(path, ["text", "--html", "<p>pi-check</p>"], { timeout: 30_000 }).catch(
+		(error: Error & { signal?: string; stderr?: string }) => {
+			const why = error.stderr?.trim().split("\n")[0] || error.signal || error.message;
+			throw new Error(`${failed} (${why.slice(0, 200)})`);
+		},
+	);
+	if (!stdout.includes("pi-check")) throw new Error(failed);
+}
+
 /** Downloads, verifies and installs Blood; answers its path. */
 export async function installBlood(
 	file: Asset | undefined = asset(),
@@ -53,6 +67,7 @@ export async function installBlood(
 	try {
 		writeFileSync(partial, gunzipSync(packed, { maxOutputLength: MOST_BYTES }));
 		chmodSync(partial, 0o755);
+		await runs(partial);
 		renameSync(partial, path);
 	} finally {
 		rmSync(partial, { force: true });

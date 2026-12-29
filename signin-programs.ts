@@ -10,6 +10,11 @@ const PROGRAMS = [
 ];
 const VIEWER = { name: "noVNC", details: "https://github.com/novnc/noVNC" };
 
+/** The virtual screen shows X11 programs, which browsers are on Linux alone. */
+export function signInSupported(platform: string = process.platform): boolean {
+	return platform === "linux";
+}
+
 export function missingForSignIn(config: Config): Missing[] {
 	const missing = PROGRAMS.filter((program) => resolve(program.name) === undefined);
 	return novnc(config) === undefined ? [...missing, VIEWER] : missing;

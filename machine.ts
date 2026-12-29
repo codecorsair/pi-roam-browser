@@ -1,19 +1,7 @@
 // What the settings show of this machine: the browsers it has and which the agents get.
-import { basename } from "node:path";
-import { type Config, chromiums, type Engine, executable, found, loadConfig, resolve } from "./config.ts";
+import { type Config, chromiums, type Engine, executable, found, label, loadConfig, resolve } from "./config.ts";
 import { asset, BLOOD_VERSION } from "./install.ts";
-import { type Missing, missingForSignIn } from "./signin-programs.ts";
-
-const NAMES: Readonly<Record<string, string>> = {
-	chromium: "Chromium",
-	"chromium-browser": "Chromium",
-	"google-chrome": "Google Chrome",
-	"google-chrome-stable": "Google Chrome",
-	vivaldi: "Vivaldi",
-	"vivaldi-stable": "Vivaldi",
-	"brave-browser": "Brave",
-	"microsoft-edge": "Microsoft Edge",
-};
+import { type Missing, missingForSignIn, signInSupported } from "./signin-programs.ts";
 
 export type Listed = { engine: Engine; name: string; path: string };
 
@@ -27,6 +15,10 @@ export type Machine = {
 	/** Blood is not here and can be installed. */
 	suggestBlood: boolean;
 	release: string;
+	/** A path of the kind this system has, shown as the hint for typing one. */
+	example: string;
+	/** Whether remote sign-in can work on this system at all. */
+	signInSupported: boolean;
 	/** What remote sign-in lacks here. */
 	missing: Missing[];
 	/** Why the config file cannot be read, else "". */
@@ -53,11 +45,11 @@ export function look(): Machine {
 	const blood = path("blood", config);
 	const browsers: Listed[] = blood === "" ? [] : [{ engine: "blood", name: "Blood Browser", path: blood }];
 	for (const { name, path } of chromiums()) {
-		browsers.push({ engine: "chromium", name: NAMES[name] ?? name, path });
+		browsers.push({ engine: "chromium", name, path });
 	}
 	const own = config.chromium === undefined ? undefined : resolve(config.chromium);
 	if (own !== undefined && !browsers.some((browser) => browser.path === own)) {
-		browsers.push({ engine: "chromium", name: basename(own), path: own });
+		browsers.push({ engine: "chromium", name: label(own), path: own });
 	}
 	const wanted = config.default ?? (blood === "" ? "chromium" : "blood");
 	return {
@@ -66,7 +58,12 @@ export function look(): Machine {
 		automatic: config.default === undefined && config.chromium === undefined,
 		suggestBlood: !found("blood", config) && asset() !== undefined,
 		release: BLOOD_VERSION,
-		missing: missingForSignIn(config),
+		example:
+			process.platform === "win32"
+				? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+				: "/usr/bin/google-chrome",
+		signInSupported: signInSupported(),
+		missing: signInSupported() ? missingForSignIn(config) : [],
 		problem,
 		credentials: [],
 	};

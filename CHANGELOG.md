@@ -2,7 +2,7 @@
 
 ## [0.1.0]
 
-First release.
+First release, for Linux and Windows (remote sign-in and Blood Browser on Linux only).
 
 - Agent tools for a headless browser on the Pi's machine: open, read, click, fill, select, press, screenshot, close.
 - Any Chromium-based browser, or Blood Browser, which Settings can install (pinned and checksum-verified).

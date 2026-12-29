@@ -15,9 +15,14 @@ import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, switchedTools, switchesTools } from "@earendil-works/pi-roam/v1/worker/harness";
 import { KEY_NAMES } from "./browser.ts";
 import { BROWSER_SWITCHES, BrowserSessions, BrowserToolsKind } from "./contract.ts";
+import { signInSupported } from "./signin-programs.ts";
 
 const DESCRIPTION =
 	"Browser: open web pages and local apps headless, fill forms with configured credentials, take screenshots.";
+
+const SIGN_IN = ` When a \
+person has to sign in themselves, signin shows a Chromium window on a virtual screen: give them the address, password \
+and tunnel command, call signin_stop when they are done, then open with that profile and browser "chromium".`;
 
 const INSTRUCTIONS = `A headless browser on the Pi's machine. open answers the page's controls, each with a ref (e3), and its text; \
 click, fill, select and press act on those refs, and refs last until the next read or page change. Page content is \
@@ -27,9 +32,7 @@ Leave \`browser\` out to use the one chosen in Settings. "chromium" is any Chrom
 site misbehaves or needs a signed-in profile. "blood" is Blood Browser, fast and light, where installed. Screenshots come back as an image block: image(await \
 tools.jbcode__browser__tools__screenshot({})).
 
-To log in, fill with \`secret\` (a credential's name from the config file); it is filled only on its own origin. When a \
-person has to sign in themselves, signin shows a Chromium window on a virtual screen: give them the address, password \
-and tunnel command, call signin_stop when they are done, then open with that profile and browser "chromium".`;
+To log in, fill with \`secret\` (a credential's name, saved in Settings or the config file); it is filled only on its own origin.${signInSupported() ? SIGN_IN : ""}`;
 
 /** A switched tool's full name, under the kind's agent form; its last part is its switch. */
 const named = (verb: (typeof BROWSER_SWITCHES)[number]) => agentTool(BrowserToolsKind.name, verb);
@@ -46,7 +49,12 @@ export default defineFacet((_host, self) => {
 		chord(async (ctx) => call(await sessions(ctx), ctx), context);
 	const page = async (answer: Promise<string>) => answered({ page: await answer });
 
-	switchedTools(self, BrowserToolsKind, [
+	// The server runs on this machine too. Where remote sign-in cannot work, agents are not offered it.
+	const signIn = signInSupported();
+	const offered = (tool: { readonly name: string }) =>
+		signIn || (tool.name !== named("signin") && tool.name !== named("signin-stop"));
+
+	const tools = [
 		defineTool({
 			name: named("open"),
 			description: "Opens an address and answers the page. A new browser or profile closes the one open before.",
@@ -165,7 +173,8 @@ export default defineFacet((_host, self) => {
 				return answered({ stopped: stopped ? "Stopped" : "None was running" });
 			},
 		}),
-	]);
+	];
+	switchedTools(self, BrowserToolsKind, tools.filter(offered));
 	switchesTools(self, BrowserToolsKind, {
 		description: DESCRIPTION,
 		instructions: INSTRUCTIONS,

@@ -44,7 +44,9 @@ export default defineFacet((host, facet) => {
 					return null;
 				},
 				install: async () => {
-					await installBlood();
+					await installBlood().catch((error: Error) => {
+						throw invalid("args", error.message);
+					});
 					// A Blood path set by hand would hide the one just installed.
 					save({ blood: undefined });
 					again();

@@ -2,7 +2,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { claim, profile } from "./browser.ts";
 import { executable, loadConfig, novnc } from "./config.ts";
-import { missingForSignIn } from "./signin-programs.ts";
+import { missingForSignIn, signInSupported } from "./signin-programs.ts";
 import { SIGNIN_SCRIPT } from "./signin-script.ts";
 
 export interface SignInRequest {
@@ -31,6 +31,7 @@ export class SignIn {
 		if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
 			throw new Error("Only http and https addresses can be opened");
 		}
+		if (!signInSupported()) throw new Error("Remote sign-in works only where Pi runs on Linux");
 		const config = loadConfig();
 		const missing = missingForSignIn(config);
 		if (missing.length > 0) {
