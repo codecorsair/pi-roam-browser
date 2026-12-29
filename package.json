@@ -1,0 +1,67 @@
+{
+	"name": "@jbcode/pi-roam-browser",
+	"version": "0.1.0",
+	"description": "Pi Roam plugin: a headless browser for agents (Chromium-based or Blood), with vault-kept credentials and remote sign-in.",
+	"type": "module",
+	"license": "MIT",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"files": [
+		"plugin.json",
+		"plugin.ts",
+		"contract.ts",
+		"shared.ts",
+		"messages.ts",
+		"agent-browser.ts",
+		"browser.ts",
+		"cdp.ts",
+		"config.ts",
+		"credentials.ts",
+		"install.ts",
+		"machine.ts",
+		"page-scripts.ts",
+		"server.ts",
+		"sessions.ts",
+		"signin.ts",
+		"signin-programs.ts",
+		"signin-script.ts",
+		"worker.ts",
+		"web.tsx",
+		"browsers-settings.tsx",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE",
+		"media/browser.png",
+		"tsconfig.json"
+	],
+	"exports": {
+		"./contract": "./contract.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.10.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.3.5",
+		"@types/node": "22.19.19",
+		"@types/react": "19.2.14",
+		"@types/react-dom": "19.2.3",
+		"typescript": "7.1.1-rc"
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org/",
+		"access": "public"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/codecorsair/pi-roam-releases.git"
+	}
+}

@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "jbcode.browser",
+	"version": "0.1.0",
+	"title": "Browser",
+	"description": "Pi Roam plugin: a headless browser for agents (Chromium-based or Blood), with vault-kept credentials and remote sign-in.",
+	"icon": "public",
+	"requires": ["pi.harness", "pi.secrets", "pi.things"]
+}
