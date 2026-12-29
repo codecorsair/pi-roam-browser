@@ -2,11 +2,11 @@
 
 Give agents in Pi Roam a headless browser on the Pi's own machine: to read pages, test local apps, fill forms and take screenshots. It drives any Chromium-based browser (Chromium, Chrome, Vivaldi, Brave, Edge) or [Blood Browser](https://github.com/context-dot-dev/blood-browser), a small one with a much lower memory footprint.
 
-![The Browser settings in Pi Roam: a switch per tool, the browsers found on the machine, and credentials](https://cdn.jsdelivr.net/npm/@jbcode/pi-roam-browser@0.1.0/media/browser.png)
+![The Browser settings in Pi Roam: a switch per tool, the browsers found on the machine, and credentials](https://cdn.jsdelivr.net/npm/@jbcode/pi-roam-browser@0.1.1/media/browser.png)
 
 ## Install
 
-Requires Pi Roam 1.10 or later in the 1.x series, on Linux or Windows. macOS is not supported. Remote sign-in and Blood Browser are Linux only (elsewhere agents are not offered the sign-in tools); on Windows the plugin drives Edge, Chrome, Brave, Vivaldi or Chromium. On the Roam host:
+Requires Pi Roam 1.10 or later in the 1.x series, on Linux, macOS or Windows. Remote sign-in is Linux only (elsewhere agents are not offered the sign-in tools) and Blood Browser is for Linux and macOS; the plugin drives Edge, Chrome, Brave, Vivaldi or Chromium everywhere. On the Roam host:
 
 ```sh
 pi-roam plugin install npm:@jbcode/pi-roam-browser
@@ -17,7 +17,7 @@ You can also paste `npm:@jbcode/pi-roam-browser` into **Add plugin** on Roam's P
 You need a browser on that machine. Either:
 
 - install a Chromium-based browser (not a Snap or Flatpak build), or
-- on Linux, open **Settings → Agent tools → Browser** and press **Install** next to the suggested Blood Browser. This downloads the pinned v0.1.12 release, checks it against a checksum shipped in the plugin, runs it once, and keeps it in `~/.local/share/pi-browser/blood/` only if that works. It needs glibc 2.28 or newer (so not Alpine), and AVX2 on x64 or Armv8.2 on Arm64 (so not a Raspberry Pi 4). Only x64 is tested.
+- on Linux or macOS, open **Settings → Agent tools → Browser** and press **Install** next to the suggested Blood Browser. This downloads the pinned v0.1.12 release, checks it against a checksum shipped in the plugin, runs it once, and keeps it in `~/.local/share/pi-browser/blood/` only if that works. It needs glibc 2.28 or newer (so not Alpine), and AVX2 on x64 or Armv8.2 on Arm64 (so not a Raspberry Pi 4). Only x64 is tested.
 
 A portable Chromium build on Ubuntu 23.10 or later needs an AppArmor profile for its sandbox.
 
@@ -41,7 +41,7 @@ Owners add them in the settings: a name, the site and the value. The value is ke
 
 An agent fills one by name. It is written only if the page's origin matches exactly (HTTPS, or this machine), its value is blanked from tool answers, and no screenshot is taken while it is visible on the page.
 
-For scripted setups, `~/.config/pi/browser.json` (optional, read at each use; mode 600 on Linux, under your user profile on Windows) can refer to files or environment variables instead, and name executables. A name saved in the settings wins.
+For scripted setups, `~/.config/pi/browser.json` (optional, read at each use; mode 600 on Linux and macOS, under your user profile on Windows) can refer to files or environment variables instead, and name executables. A name saved in the settings wins.
 
 ```json
 {
@@ -66,7 +66,7 @@ For logins a person has to type. An agent's `signin` opens a Chromium window on 
 - Browsers run on the Pi's machine, also for sessions working on another one.
 - On Windows, files are protected only by your user profile's permissions: the plugin cannot check them, and Pi Roam says its vault key there is not itself encrypted.
 - Blood has had no security audit, and some sites break in it.
-- Tested with ungoogled Chromium and Blood v0.1.12 on Ubuntu 24.04 x64, and with Edge on Windows Server 2025 (not desktop Windows 10 or 11). Other Chromium-based browsers should work but are untested.
+- Tested with ungoogled Chromium and Blood v0.1.12 on Ubuntu 24.04 x64, with ungoogled Chromium and Blood on macOS 27 (Apple Silicon), and with Edge on Windows Server 2025 (not desktop Windows 10 or 11). Other Chromium-based browsers should work but are untested.
 
 ## Develop
 

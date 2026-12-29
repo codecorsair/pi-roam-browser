@@ -58,8 +58,21 @@ const WINDOWS_APPS = [
 	"Chromium\\Application\\chrome.exe",
 ];
 
+/** Mac browsers are app folders; each runs a program of the folder's name. */
+const MAC_APPS = ["Chromium", "Google Chrome", "Microsoft Edge", "Brave Browser", "Vivaldi"];
+
+/** An app folder stands for the program inside it, so a person can name the app. */
+function program(path: string): string {
+	const app = /\/([^/]+)\.app\/?$/.exec(path);
+	return app ? `${path.replace(/\/$/, "")}/Contents/MacOS/${app[1]}` : path;
+}
+
 /** The names and places searched for a browser on this system. */
 function candidates(engine: Engine, platform: string = process.platform): readonly string[] {
+	if (platform === "darwin" && engine === "chromium") {
+		const apps = ["/Applications", "~/Applications"].flatMap((root) => MAC_APPS.map((app) => `${root}/${app}.app`));
+		return [...apps, ...UNIX.chromium];
+	}
 	if (platform !== "win32") return UNIX[engine];
 	// Blood publishes no Windows build that can be driven.
 	if (engine === "blood") return [];
@@ -123,7 +136,7 @@ function runnable(path: string): string | undefined {
 
 /** The runnable file a name or path stands for. A snap's launcher resolves to snap itself, which hides our profiles. */
 export function resolve(name: string): string | undefined {
-	const full = expand(name);
+	const full = program(expand(name));
 	const names = process.platform === "win32" && !/\.exe$/i.test(full) ? [full, `${full}.exe`] : [full];
 	const paths = /[\\/]/.test(full)
 		? names
@@ -155,7 +168,10 @@ export function executable(engine: Engine, config: Config): string {
 /** What people call the browser at `path`. */
 export function label(path: string): string {
 	const lower = path.toLowerCase();
-	const file = lower.slice(Math.max(lower.lastIndexOf("/"), lower.lastIndexOf("\\")) + 1).replace(/\.exe$/, "");
+	const file = lower
+		.slice(Math.max(lower.lastIndexOf("/"), lower.lastIndexOf("\\")) + 1)
+		.replace(/\.exe$/, "")
+		.replaceAll(" ", "-");
 	if (lower.includes("chromium")) return "Chromium";
 	if (file === "msedge" || file === "microsoft-edge") return "Microsoft Edge";
 	if (file === "chrome" || file.startsWith("google-chrome")) return "Google Chrome";

@@ -27,7 +27,10 @@ type Problem = "signInAgain" | "bad_name" | "bad_origin" | "bad_value" | "saveFa
 
 /** A path as a row shows it: short enough to leave its button room. */
 const short = (path: string) =>
-	path.replace(/^(\/home\/[^/]+|[A-Z]:\\Users\\[^\\]+)/i, "~").replace(/\/\.local\/opt\//, "/…/");
+	path
+		.replace(/^(\/home\/[^/]+|\/Users\/[^/]+|[A-Z]:\\Users\\[^\\]+)/i, "~")
+		.replace(/(\.app)\/Contents\/MacOS\/.*$/, "$1")
+		.replace(/\/\.local\/opt\//, "/…/");
 
 export function BrowsersSettings() {
 	const me = useMe();

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1]
+
+- macOS support: browsers in Applications are found, an `.app` folder can be named, and saved logins persist without Keychain access.
+
 ## [0.1.0]
 
 First release, for Linux and Windows (remote sign-in and Blood Browser on Linux only).

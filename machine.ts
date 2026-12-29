@@ -61,7 +61,9 @@ export function look(): Machine {
 		example:
 			process.platform === "win32"
 				? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-				: "/usr/bin/google-chrome",
+				: process.platform === "darwin"
+					? "/Applications/Google Chrome.app"
+					: "/usr/bin/google-chrome",
 		signInSupported: signInSupported(),
 		missing: signInSupported() ? missingForSignIn(config) : [],
 		problem,

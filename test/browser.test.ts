@@ -1,7 +1,7 @@
 // The browser itself, against whichever of Blood and Chromium this machine has. Skips what is not installed.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createConnection } from "node:net";
@@ -212,7 +212,17 @@ test("browsers are named for people, from either kind of path", () => {
 	assert.equal(label("C:\\Users\\a\\AppData\\Local\\Chromium\\Application\\chrome.exe"), "Chromium");
 	assert.equal(label("/opt/google/chrome/google-chrome"), "Google Chrome");
 	assert.equal(label("/home/a/.local/opt/ungoogled-chromium/chrome"), "Chromium");
+	assert.equal(label("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"), "Google Chrome");
+	assert.equal(label("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"), "Microsoft Edge");
+	assert.equal(label("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"), "Brave");
 	assert.ok(chromiums().every((browser) => browser.path !== "" && browser.name !== ""));
+	// A Mac app folder stands for the program inside it.
+	const app = join(work, "Some Browser.app", "Contents", "MacOS");
+	mkdirSync(app, { recursive: true });
+	writeFileSync(join(app, "Some Browser"), "", { mode: 0o755 });
+	if (process.platform !== "win32") {
+		assert.equal(resolve(join(work, "Some Browser.app")), realpathSync(join(app, "Some Browser")));
+	}
 	// A path with the system's own separators is a path, not a name to search for.
 	assert.equal(resolve(process.execPath), realpathSync(process.execPath));
 });

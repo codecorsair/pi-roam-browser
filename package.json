@@ -1,6 +1,6 @@
 {
 	"name": "@jbcode/pi-roam-browser",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Pi Roam plugin: a headless browser for agents (Chromium-based or Blood), with vault-kept credentials and remote sign-in.",
 	"type": "module",
 	"license": "MIT",
@@ -40,6 +40,7 @@
 	},
 	"os": [
 		"linux",
+		"darwin",
 		"win32"
 	],
 	"engines": {

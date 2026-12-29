@@ -80,6 +80,9 @@ export class Browser {
 			...(engine === "chromium"
 				? ["--headless=new", "--no-first-run", "--no-default-browser-check", "--password-store=basic"]
 				: []),
+			// A Mac's Keychain is locked to a server with no desktop session, and saved logins would be lost: cookies
+			// are kept with the same weak protection as `basic` gives on Linux.
+			...(engine === "chromium" && process.platform === "darwin" ? ["--use-mock-keychain"] : []),
 			...(data === undefined ? [] : [`--user-data-dir=${data}`]),
 		];
 		const browser = new Browser(new Pipe(path, args), temporary);
