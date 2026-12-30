@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 26.15.1
           package-manager-cache: false
+      - name: Let the preinstalled Chromium sandbox itself
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Match the tag to the package version
         if: github.ref_type == 'tag'
         run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
