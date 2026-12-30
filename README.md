@@ -70,14 +70,6 @@ For logins a person has to type. An agent's `signin` opens a Chromium window on 
 
 ## Develop
 
-Pi Roam's SDK must not be installed inside this folder (its server refuses a plugin that contains it), which `.npmrc` prevents. Link it at the checkout's root instead:
-
-```sh
-npm install                       # this folder's tools
-sdk=$(mktemp -d) && npm install --prefix "$sdk" @earendil-works/pi-roam
-mkdir -p ../../node_modules/@earendil-works
-ln -s "$sdk"/node_modules/@earendil-works/{pi-roam,elanor-react} ../../node_modules/@earendil-works/
-npm test
-```
+Pi Roam's SDK must not be installed inside this folder (its server refuses a plugin that contains it). `bash scripts/check.sh dist` installs it beside a scratch copy, runs the tests there and packs the plugin into `dist/`.
 
 Tests skip browsers that are not installed, and need Node 26.15.1 or newer with current Pi Roam.
